@@ -35,6 +35,28 @@ public sealed class AudioDownloader
         return @"C:\DVV\Github2026\Offtube\offtube-back\Offtube\src\Offtube.Api\Tools\yt-dlp.exe";
     }
 
+    /// <summary>
+    /// Ищет cookies.txt по умолчанию: переменная окружения OFFTUBE_COOKIES,
+    /// затем cookies.txt в каталоге запуска или в одном из родительских каталогов (включая каталог тестового проекта).
+    /// </summary>
+    public static string? FindDefaultCookies()
+    {
+        var fromEnv = Environment.GetEnvironmentVariable("OFFTUBE_COOKIES");
+        if (!string.IsNullOrWhiteSpace(fromEnv) && File.Exists(fromEnv))
+            return Path.GetFullPath(fromEnv);
+
+        var dir = new DirectoryInfo(AppContext.BaseDirectory);
+        while (dir != null)
+        {
+            var candidate = Path.Combine(dir.FullName, "cookies.txt");
+            if (File.Exists(candidate))
+                return candidate;
+            dir = dir.Parent;
+        }
+
+        return null;
+    }
+
     private static string? FindOnPath(string fileName)
     {
         var pathEnv = Environment.GetEnvironmentVariable("PATH") ?? string.Empty;
@@ -101,6 +123,10 @@ public sealed class AudioDownloader
             startInfo.ArgumentList.Add("--js-runtimes");
             startInfo.ArgumentList.Add("node");
         }
+
+        // Если cookies не переданы явно — берём cookies.txt по умолчанию (если он есть)
+        if (string.IsNullOrWhiteSpace(cookies))
+            cookies = FindDefaultCookies();
 
         if (!string.IsNullOrWhiteSpace(cookies))
         {
